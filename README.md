@@ -1,12 +1,21 @@
 # react-use-localstate
 
-A lightweight, type-safe custom React hook that seamlessly synchronizes React state with `localStorage`. It behaves exactly like React's native `useState`, but persists data across page refreshes.
+[![npm version](https://img.shields.io/npm/v/react-use-localstate.svg)](https://www.npmjs.com/package/react-use-localstate)
+[![npm downloads](https://img.shields.io/npm/dm/react-use-localstate.svg)](https://www.npmjs.com/package/react-use-localstate)
+[![CI](https://github.com/SubramanyaKS/react-use-localstate/actions/workflows/ci.yml/badge.svg)](https://github.com/SubramanyaKS/react-use-localstate/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
+
+
+A lightweight, type-safe custom React hook that seamlessly synchronizes React state with `localStorage`. It behaves like React's native `useState`, while persisting data across page refreshes and keeping components and browser tabs in sync.
 
 ## Features
 
 * ⚡ **Zero Dependencies:** Ultra-lightweight and fast.
-* 🔄 **Native-Like API:** Drop-in replacement for `useState`.
-* 🔒 **Type Safe:** Written in TypeScript with full generics support.
+* 🔄 **Native-Like API:** Drop-in replacement for `useState` with a built-in `clearValue` helper.
+* 🔁 **Same-Tab & Cross-Tab Sync:** Automatically stays in sync across components in the same tab and across open browser tabs.
+* 🎯 **Stable Callbacks:** `setValue` and `clearValue` are memoized with `useCallback` to avoid unnecessary re-renders.
+* 🔒 **Type Safe:** Written in TypeScript with full generics support (React 18 & 19).
 * 🧼 **SSR Friendly:** Safe for use in Next.js or Remix environments (won't crash on server-side rendering).
 * 🗃️ **Functional Updates:** Supports functional state updates like `setValue(prev => !prev)`.
 
@@ -14,6 +23,10 @@ A lightweight, type-safe custom React hook that seamlessly synchronizes React st
 
 ```bash
 npm install react-use-localstate
+# or
+yarn add react-use-localstate
+# or
+pnpm add react-use-localstate
 ```
 
 ## 🚀 Quick Start
@@ -21,14 +34,15 @@ npm install react-use-localstate
 ```jsx
 import { useLocalState } from 'react-use-localstate';
 
-export default function App() {
-  const [count, setCount] = useLocalState('count', 0);
+export default function Counter() {
+  const [count, setCount, clearCount] = useLocalState('count', 0);
 
   return (
     <div>
       <p>Count: {count}</p>
       <button onClick={() => setCount(count + 1)}>Increment</button>
       <button onClick={() => setCount(0)}>Reset</button>
+      <button onClick={clearCount}>Clear from Storage</button>
     </div>
   );
 }
@@ -94,19 +108,40 @@ const [data, setData] = useLocalState('data', () => {
 ### Form State Management
 
 ```jsx
-const [formData, setFormData] = useLocalState('form', {
+const [form, setForm] = useLocalState('form', {
   email: '',
   password: '',
   rememberMe: false
 });
 
-const handleChange = (e) => {
+const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
   const { name, value, type, checked } = e.target;
-  setFormData(prev => ({
+  setForm(prev => ({
     ...prev,
     [name]: type === 'checkbox' ? checked : value
   }));
 };
+```
+
+### Same-Tab & Cross-Tab Sync
+
+Multiple components using the same key stay automatically synchronized — both within the same tab and across open browser tabs:
+
+```tsx
+function ThemeToggle() {
+  const [theme, setTheme] = useLocalState<'light' | 'dark'>('theme', 'light');
+  return (
+    <button onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}>
+      Toggle ({theme})
+    </button>
+  );
+}
+
+function Header() {
+  // Automatically updates whenever ThemeToggle or another tab changes 'theme'
+  const [theme] = useLocalState<'light' | 'dark'>('theme', 'light');
+  return <header data-theme={theme}>My App</header>;
+}
 ```
 
 ## 📚 API Documentation
@@ -121,7 +156,7 @@ A custom React hook that synchronizes state with `localStorage`.
 function useLocalState<T>(
   key: string,
   initialValue: T | (() => T)
-): [T, Dispatch<SetStateAction<T>>]
+): [T, Dispatch<SetStateAction<T>>, () => void]
 ```
 
 **Parameters:**
@@ -132,8 +167,9 @@ function useLocalState<T>(
 **Returns:**
 
 A tuple containing:
-- `value` (T): The current state value from localStorage (or initialValue if not found).
-- `setValue` (function): A function to update the state, exactly like `useState`.
+- `value` (`T`): The current state value from `localStorage` (or `initialValue` if not found).
+- `setValue` (`Dispatch<SetStateAction<T>>`): Memoized setter that updates React state, persists to `localStorage`, and notifies same-tab listeners.
+- `clearValue` (`() => void`): Memoized helper that removes the key from `localStorage`, resets state to `initialValue`, and notifies same-tab listeners.
 
 **Type Safety:**
 
@@ -161,20 +197,12 @@ Works in all modern browsers that support:
 
 Gracefully degrades in environments without `localStorage` (SSR, older browsers).
 
-<!-- ## 🎯 Use Cases
-
-- **Form State:** Persist form data to prevent data loss on refresh
-- **User Preferences:** Remember theme, language, or layout settings
-- **Shopping Cart:** Persist cart items across sessions
-- **Authentication Tokens:** Store user session data (use secure storage for sensitive data)
-- **UI State:** Remember scroll position, expanded panels, filters, etc. -->
-
 ## ⚠️ Important Notes
 
 - **Storage Limit:** localStorage has a ~5-10MB limit per domain
 - **Sensitive Data:** Don't store passwords or tokens in localStorage. Use `httpOnly` cookies for authentication.
 - **Performance:** Avoid storing very large objects as it will impact localStorage performance
-- **Synchronization:** Changes from other tabs/windows won't automatically sync (consider using storage events for that)
+- **Synchronization:** Automatically syncs state across components in the same tab and across open browser tabs via the `storage` event
 
 ## 🤝 Contributing
 

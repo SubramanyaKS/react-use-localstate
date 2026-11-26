@@ -937,12 +937,73 @@ describe('useLocalState Hook', () => {
       expect(localStorage.getItem('order-key')).toBe(JSON.stringify('step-2'));
 
       act(() => {
+        localStorage.setItem('order-key', JSON.stringify('step-3-from-other-tab'));
         simulateStorageEvent('order-key', JSON.stringify('step-3-from-other-tab'));
       });
 
       expect(result.current[0]).toBe('step-3-from-other-tab');
-      // Storage event updates localStorage to the new value
       expect(localStorage.getItem('order-key')).toBe(JSON.stringify('step-3-from-other-tab'));
+    });
+
+    it('should sync state between multiple components in the same tab automatically', () => {
+      const { result: hookA } = renderHook(() => useLocalState('same-tab-key', 'light'));
+      const { result: hookB } = renderHook(() => useLocalState('same-tab-key', 'light'));
+
+      act(() => {
+        hookA.current[1]('dark');
+      });
+
+      expect(hookA.current[0]).toBe('dark');
+      expect(hookB.current[0]).toBe('dark');
+
+      act(() => {
+        hookB.current[2](); // clear from hookB
+      });
+
+      expect(hookA.current[0]).toBe('light');
+      expect(hookB.current[0]).toBe('light');
+    });
+
+    it('should persist next update after clearing an already-initial state', () => {
+      const { result } = renderHook(() => useLocalState('clear-initial-key', 'initial'));
+
+      act(() => {
+        result.current[2](); // clear when state === initialValue
+      });
+      expect(localStorage.getItem('clear-initial-key')).toBeNull();
+
+      act(() => {
+        result.current[1]('after-clear');
+      });
+
+      expect(result.current[0]).toBe('after-clear');
+      expect(localStorage.getItem('clear-initial-key')).toBe(JSON.stringify('after-clear'));
+    });
+
+    it('should keep setState and clearState referentially stable across renders', () => {
+      const { result, rerender } = renderHook(() => useLocalState('stable-fn-key', 0));
+      const initialSetter = result.current[1];
+      const initialClear = result.current[2];
+
+      act(() => {
+        result.current[1](1);
+      });
+      rerender();
+
+      expect(result.current[1]).toBe(initialSetter);
+      expect(result.current[2]).toBe(initialClear);
+    });
+
+    it('should not overwrite existing localStorage value with initialValue on mount', () => {
+      localStorage.setItem('no-overwrite-key', JSON.stringify('existing'));
+      const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+      const { result } = renderHook(() => useLocalState('no-overwrite-key', 'default'));
+
+      expect(result.current[0]).toBe('existing');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      setItemSpy.mockRestore();
     });
   });
 
